@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "OpenKodo 订阅",
+    "description": "把 OpenKodo 订阅接入 DSH 模型选择器，并在左下角与「插件」页显示额度与 5 小时窗口用量。",
+    "detail": "docs/DETAIL.md"
+  }
+}

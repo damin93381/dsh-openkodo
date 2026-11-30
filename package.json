@@ -1,0 +1,58 @@
+{
+  "name": "dsh-openkodo",
+  "version": "1.1.0",
+  "type": "module",
+  "description": "OpenKodo subscription for DeepSeek Harness: an openkodo model route plus a permanently visible usage block (model / credits / 5-hour / 7-day) above the sidebar account row.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./icon-180.png": "./assets/icon-180.png"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "assets"
+  ],
+  "icon": "./icon.svg",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "openkodo",
+    "usage",
+    "quota",
+    "provider"
+  ],
+  "license": "MIT",
+  "author": "dm931",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/damin93381/dsh-openkodo.git"
+  },
+  "homepage": "https://github.com/damin93381/dsh-openkodo#readme",
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0",
+    "node": ">=20"
+  }
+}

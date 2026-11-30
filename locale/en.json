@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "OpenKodo subscription",
+    "description": "Adds the OpenKodo subscription to the DSH model picker and shows credit and 5-hour window usage in the bottom-left corner and on the Plugins page.",
+    "detail": "docs/DETAIL.md"
+  }
+}
