@@ -258,7 +258,7 @@ function tone(data) {
 }
 
 function Bar(props) {
-  const width = props.ratio === null || props.ratio === undefined ? 100 : Math.max(0, Math.min(100, props.ratio * 100))
+  const width = props.ratio === null || props.ratio === undefined ? 0 : Math.max(0, Math.min(100, props.ratio * 100))
   return h('div', { className: 'ok-track' }, h('i', { style: { width: `${width}%`, background: props.tone } }))
 }
 
@@ -466,9 +466,8 @@ function FixedBlock(props) {
       )
     }
     if (credit) {
-      const spent = Number(credit.spent) || 0
-      const used = Number(credit.included) > 0 ? spent / Number(credit.included) : 1 - (Number(credit.ratio) || 0)
-      children.push(...row('credits', t('shortCredits'), `${money(credit.remaining)} / ${money(credit.included)}`, used))
+      // Fill represents what is left, matching the percentage in the pill and the details panel.
+      children.push(...row('credits', t('shortCredits'), `${money(credit.remaining)} / ${money(credit.included)}`, credit.ratio))
     }
     for (const [key, window] of [['w5', data.window5h], ['w7', data.window7d]]) {
       if (!window || !(Number(window.limit) > 0)) continue
