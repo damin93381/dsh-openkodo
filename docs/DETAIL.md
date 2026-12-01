@@ -31,7 +31,7 @@
 挂载在 `sidebar.footer.action` 槽位，紧贴账号行（`drm`）上方，**常驻展开、不需要点开才看见数字**（与 clinebot 插件的底栏额度块同一形态）：
 
 - 标题行：状态点（绿=充足 / 黄=剩余 ≤30% / 红=剩余 ≤10% 或出错 / 灰=未配置）、`OpenKodo`、套餐（Go / Pro）、展开箭头
-- 第一行 `模型`：**当前会话正在运行的模型**的 5 小时用量「已用 / 上限」，下一行灰字是模型 id；换模型（模型选择器里改成别的 OpenKodo 模型）时这一行自动换成新模型的额度，不需要刷新页面
+- 第一行 `模型`：**当前会话正在运行的模型**的 5 小时请求上限「已用请求数 / 上限」，下一行灰字是模型 id；换模型（模型选择器里改成别的 OpenKodo 模型）时这一行自动换成新模型的额度，不需要刷新页面。上游没给该模型 `limit` 时显示 `已用 / —`，详情面板会注明「该模型 5 小时内无用量」
 - 三行总额度，每行右侧是「已用 / 上限」，下面是细进度条：
   - `额度`：本期剩余 / 总额度
   - `5 小时`：5 小时窗口已用 / 上限
@@ -61,7 +61,7 @@
 - `POST /openkodo/key` — `{"key":"ok_live_…"}` 校验后写入凭据库
 - `DELETE /openkodo/key` — 移除已保存的 Key
 
-返回的 `modelWindow` 是 `{model, used, limit, ratio}`，`modelWindows` 是上游 `model_windows` 的全量列表；`?model=` 命中不到时 `modelWindow` 为 `null`（用哪个模型查不到就显示 `—`，不会退回别的模型的数字）。
+返回的 `modelWindow` 是 `{model, used, limit, ratio}`（金额字段为微美元，模型窗口的 `used` / `limit` 是请求数），`modelWindows` 是上游 `model_windows` 的全量列表；`?model=` 命中不到时 `modelWindow` 为 `null`（用哪个模型查不到就显示 `—`，不会退回别的模型的数字）。上游没给 `limit` 等于 0 时按 `已用 / —` 渲染，不画进度条。
 
 上游只调用 OpenKodo 官方只读接口 `GET https://api.openkodo.dev/api/plugin/usage`（Bearer），不代理模型请求、不记录对话内容。
 

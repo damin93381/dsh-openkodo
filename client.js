@@ -159,7 +159,7 @@ const DICT = {
     short5h: '5 小时',
     short7d: '7 天',
     shortModel: '模型',
-    modelWindow: '模型 5 小时用量',
+    modelWindow: '模型 5 小时请求上限',
     modelEmpty: '该模型 5 小时内无用量',
     tapHint: '点击查看详情',
     addKeyHint: '点击填写密钥',
@@ -197,7 +197,7 @@ const DICT = {
     short5h: '5-hour',
     short7d: '7-day',
     shortModel: 'Model',
-    modelWindow: 'Model 5-hour usage',
+    modelWindow: 'Model 5-hour request cap',
     modelEmpty: 'No usage for this model in the window',
     tapHint: 'Click for details',
     addKeyHint: 'Click to add a key',
@@ -645,7 +645,7 @@ function UsageRows(props) {
       h('div', { className: 'ok-hint' }, hint || '\u00a0'),
     )
 
-  const modelWindow = data.modelWindow
+  const modelWindow = data.modelWindow || (activeModel ? { model: activeModel, used: 0, limit: 0, ratio: 0, empty: true } : null)
   const pair = (used, limit) =>
     limit > 0
       ? h('span', null, h('b', null, money(used)), ` / ${money(limit)}`)
@@ -658,13 +658,20 @@ function UsageRows(props) {
       ? row(
           'modelWindow',
           t('modelWindow'),
-          h('span', null, h('b', null, compact(modelWindow.used)), ` / ${compact(modelWindow.limit)}`),
-          modelWindow.ratio,
           h(
             'span',
-            { title: modelWindow.model, style: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
-            modelWindow.model,
+            null,
+            h('b', null, compact(modelWindow.used)),
+            modelWindow.empty || !(Number(modelWindow.limit) > 0) ? ' / \u2014' : ` / ${compact(modelWindow.limit)}`,
           ),
+          modelWindow.ratio,
+          modelWindow.empty
+            ? `${modelWindow.model} · ${t('modelEmpty')}`
+            : h(
+                'span',
+                { title: modelWindow.model, style: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+                modelWindow.model,
+              ),
         )
       : null,
     row(
