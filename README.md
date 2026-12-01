@@ -1,3 +1,8 @@
+<p align="center">
+  <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-2f6fed?style=for-the-badge"></a>
+  <a href="README.en.md"><img alt="English" src="https://img.shields.io/badge/English-8b93a7?style=for-the-badge"></a>
+</p>
+
 # dsh-openkodo
 
 把 [OpenKodo](https://openkodo.dev) 订阅接入 DeepSeek Harness：新增一条 `openkodo` 模型路由，并在左侧栏账号行上方常驻一块订阅用量（当前模型 / 额度 / 5 小时 / 7 天）。
@@ -60,11 +65,3 @@ OpenKodo 的用量接口除了套餐总额度，还会返回 `model_windows`（�
 ## License
 
 MIT
-
----
-
-## English
-
-Adds the OpenKodo subscription to DeepSeek Harness: an `openkodo` model route (OpenAI Chat Completions, `https://api.openkodo.dev/v1`, 29 chat models) plus a permanently expanded usage block pinned above the account row in the left sidebar (`sidebar.footer.action`): the 5-hour window of the model the current session is running, followed by the plan-wide credits, 5-hour and 7-day windows, each with a thin consumption bar. Clicking the block opens a details popover with reset countdowns, requests, tokens, the current model, refresh and key removal. The same usage and key form are available as an **OpenKodo usage** card on the Plugins page. Provide an `ok_live_…` key in the block, that card, Settings → Models → OpenKodo, or via `OPENKODO_API_KEY`.
-
-Install with `dsh plugin add github:damin93381/dsh-openkodo` and restart DSH once (the host half serves the usage endpoints; the browser bundle hot-reloads). Requires DSH `>= 0.2.2-rc.5`. Host endpoints: `GET /openkodo/usage[?model=<id>][&refresh=1]`, `POST|DELETE /openkodo/key`. Only OpenKodo's read-only `/api/plugin/usage` is called upstream; the key never reaches the browser. MIT licensed.
