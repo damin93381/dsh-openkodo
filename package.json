@@ -19,7 +19,8 @@
     "icon.svg",
     "README.md",
     "LICENSE",
-    "assets"
+    "assets",
+    "screenshots.json"
   ],
   "icon": "./icon.svg",
   "dsh": {
