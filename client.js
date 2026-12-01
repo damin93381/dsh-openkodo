@@ -455,7 +455,11 @@ function FixedBlock(props) {
           'div',
           { key: 'model-row', className: 'ok-fx-row' },
           h('span', { className: 'ok-fx-label' }, t('shortModel')),
-          h('span', { className: 'ok-fx-amount' }, limit > 0 ? `${compact(window.used)} / ${compact(limit)}` : '\u2014'),
+          h(
+            'span',
+            { className: 'ok-fx-amount' },
+            limit > 0 ? `${compact(window.used)} / ${compact(limit)}` : `${compact(window ? window.used : 0)} / \u2014`,
+          ),
         ),
         h('span', { key: 'model-id', className: 'ok-fx-sub', title: `${activeModel} \u00b7 ${t('modelWindow')}` }, activeModel),
         limit > 0 ? h('span', { key: 'model-bar', className: 'ok-fx-bar' }, h('i', { style: { width: `${width}%` } })) : null,
