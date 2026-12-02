@@ -49,7 +49,7 @@
 
 ### Plugins 页卡片
 
-侧边栏 → **Plugins** → **Built-in plugin settings** → **OpenKodo usage**：列表行显示 `$剩余 / $总额 · 5 小时已用 / 上限`，点进详情页是同一套明细（额度、5h/7d 窗口、请求数、token、模型）和刷新 / 移除 Key 按钮；未配置 Key 时直接显示输入框。它不依赖侧边栏那条浮层，适合侧边栏收起时使用。
+侧边栏 → **Plugins** → **Built-in plugin settings** → **OpenKodo usage**：列表行显示 `$剩余 / $总额 · 5 小时已用 / 上限`，点进详情页是同一套明细（当前模型的 5 小时请求上限、额度、5h/7d 窗口、请求数、token、模型）和刷新 / 移除 Key 按钮；未配置 Key 时直接显示输入框。它不依赖侧边栏那条浮层，适合侧边栏收起时使用。
 
 ![Plugins 页卡片](preview-settings-card.png)
 
