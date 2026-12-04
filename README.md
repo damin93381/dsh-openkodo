@@ -16,8 +16,9 @@
   - `模型`：当前会话正在跑的模型的 5 小时请求上限「已用请求数 / 上限」，换模型自动跟着换（上游没给上限时显示 `已用 / —`）；
   - `额度`、`5 小时`、`7 天`：套餐总额度，每行一条细进度条；
   - 状态点：绿=充足、黄=剩余 ≤30%、红=剩余 ≤10% 或出错、灰=未配置。
-- **详情面板**：点用量块打开，显示各窗口重置时间、请求数、输入/输出 token、当前模型、刷新、移除 Key。
-- **Plugins 页卡片**：侧边栏 → Plugins → Built-in plugin settings → **OpenKodo usage**，同一份用量 + Key 输入，侧边栏收起时也能用。
+- **详情面板**：点用量块打开，显示各窗口重置时间、请求数、输入/输出 token、当前模型、刷新、同步模型、移除 Key。
+- **同步模型列表**：面板里的 **同步模型** 直接从订阅拉当前可用模型（视频模型按公开目录的 `kind` 过滤掉），写进 `providers.openkodo.models`，套餐上新/下线模型时不用改配置；结果会提示 `已同步 13 · 新增 2 · 移除 1`。
+- **Plugins 页卡片**：侧边栏 → Plugins → Built-in plugin settings → **OpenKodo usage**，同一份用量 + Key 输入 + 同步模型，侧边栏收起时也能用。
 - **侧边栏收起时**：块变成 30px 圆形状态点，点开面板从右侧弹出。
 
 | 详情面板 | 模型列表 |
@@ -47,12 +48,14 @@ Key 只在宿主进程里使用，浏览器侧永远读不到；插件只调用 
 
 ## 主机接口
 
-插件在本地 Web 服务上注册两个同源端点：
+插件在本地 Web 服务上注册这些同源端点：
 
 - `GET /openkodo/usage` — 整理后的用量 JSON；`?model=<模型 id>` 指定用哪个模型填 `modelWindow`，`?refresh=1` 跳过 15 秒缓存。
   返回里 `modelWindow` 是 `{model, used, limit, ratio}`，`modelWindows` 是上游 `model_windows` 的全量列表；`?model=` 命中不到时 `modelWindow` 为 `null`。
 - `POST /openkodo/key` — `{"key":"ok_live_…"}`，校验通过后写入凭据库。
 - `DELETE /openkodo/key` — 移除已保存的 Key。
+- `GET /openkodo/models` — 只读预演：返回订阅当前可用的模型，以及相对已声明列表的 `added` / `removed` / `updated`。
+- `POST /openkodo/models` — 拉取并写入 `providers.openkodo.models`（走设置服务，失败会回滚），返回 `{applied, total, added, removed, updated, models}`。
 
 ## 模型额度的来源
 

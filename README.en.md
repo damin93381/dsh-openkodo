@@ -16,8 +16,9 @@ Bring the [OpenKodo](https://openkodo.dev) subscription into DeepSeek Harness: a
   - `Model`: the 5-hour request cap of the model the current session is running — "requests used / cap" — and it follows model switches automatically (shows `used / —` when the upstream reports no cap);
   - `Credits`, `5-hour`, `7-day`: the plan-wide windows, each with a thin consumption bar;
   - status dot: green = comfortable, amber = ≤30% left, red = ≤10% left or error, grey = not configured.
-- **Details panel**: click the block to see reset countdowns per window, requests, input/output tokens, the current model, refresh and key removal.
-- **Plugins page card**: Sidebar → Plugins → Built-in plugin settings → **OpenKodo usage** — the same usage and key form, also usable when the sidebar is collapsed.
+- **Details panel**: click the block to see reset countdowns per window, requests, input/output tokens, the current model, refresh, **sync models** and key removal.
+- **Model list sync**: **Sync models** reads the live subscription catalog (`/v1/models`, with video models filtered out via the public catalog's `kind`), writes it into `providers.openkodo.models` through the settings service, and reports `Synced 13 · added 2 · removed 1` — no config editing when the plan gains or loses a model.
+- **Plugins page card**: Sidebar → Plugins → Built-in plugin settings → **OpenKodo usage** — the same usage, key form and model sync, also usable when the sidebar is collapsed.
 - **Collapsed sidebar**: the block becomes a 30px status dot; the panel opens to its right.
 
 | Details panel | Model list |
@@ -53,6 +54,8 @@ The plugin registers two same-origin endpoints on the local web server:
   `modelWindow` is `{model, used, limit, ratio}`, `modelWindows` is the upstream `model_windows` list as-is, and `modelWindow` is `null` when `?model=` matches nothing.
 - `POST /openkodo/key` — `{"key":"ok_live_…"}`, stored in the credential store once validation passes.
 - `DELETE /openkodo/key` — removes the stored key.
+- `GET /openkodo/models` — read-only preview: the subscription's available models plus the `added` / `removed` / `updated` diff against the declared list.
+- `POST /openkodo/models` — fetches the same list and writes `providers.openkodo.models` through the settings service (with rollback on failure); returns `{applied, total, added, removed, updated, models}`.
 
 ## Where the per-model quota comes from
 

@@ -161,6 +161,16 @@ const DICT = {
     shortModel: '模型',
     modelWindow: '模型 5 小时请求上限',
     modelEmpty: '该模型 5 小时内无用量',
+    syncModels: '同步模型',
+    syncHint: '从 OpenKodo 拉取订阅当前可用的模型，写入模型列表',
+    syncing: '同步中',
+    syncDone: '已同步',
+    syncUnchanged: '模型列表已是最新',
+    syncAdded: '新增',
+    syncRemoved: '移除',
+    syncUpdated: '更新',
+    syncFailed: '同步失败',
+    syncNeedsRestart: '需要重启应用后再同步',
     tapHint: '点击查看详情',
     addKeyHint: '点击填写密钥',
     errorHint: '点击查看原因',
@@ -199,6 +209,16 @@ const DICT = {
     shortModel: 'Model',
     modelWindow: 'Model 5-hour request cap',
     modelEmpty: 'No usage for this model in the window',
+    syncModels: 'Sync models',
+    syncHint: 'Fetch the models this subscription can use and write them into the model list',
+    syncing: 'Syncing',
+    syncDone: 'Synced',
+    syncUnchanged: 'the model list is up to date',
+    syncAdded: 'added',
+    syncRemoved: 'removed',
+    syncUpdated: 'updated',
+    syncFailed: 'Sync failed',
+    syncNeedsRestart: 'Restart the app to sync models',
     tapHint: 'Click for details',
     addKeyHint: 'Click to add a key',
     errorHint: 'Click to see why',
@@ -593,6 +613,8 @@ function KeyForm(props) {
 function UsageRows(props) {
   const { data, t, onData, activeModel } = props
   const [busy, setBusy] = React.useState(false)
+  const [syncing, setSyncing] = React.useState(false)
+  const [note, setNote] = React.useState(null)
   const color = tone(data)
   const credit = data && data.credits
   const w5 = data && data.window5h
@@ -624,6 +646,39 @@ function UsageRows(props) {
     } finally {
       setBusy(false)
     }
+  }
+
+  /**
+   * Writes the live subscription catalog into the provider config, so a model the
+   * plan gained (or lost) shows up without editing the plugin by hand.
+   */
+  const syncModels = async () => {
+    setSyncing(true)
+    setNote(null)
+    try {
+      const res = await fetch('/openkodo/models', { method: 'POST' })
+      if (res.status === 404) {
+        setNote({ error: t('syncNeedsRestart') })
+        return
+      }
+      const body = await res.json()
+      if (!res.ok || body.error) setNote({ error: body.error || `HTTP ${res.status}` })
+      else setNote({ total: body.total, added: body.added.length, removed: body.removed.length, updated: body.updated.length })
+    } catch {
+      setNote({ error: t('syncFailed') })
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  const noteText = (value) => {
+    if (!value) return ''
+    if (value.error) return `${t('syncFailed')} · ${value.error}`
+    const parts = []
+    if (value.added) parts.push(`${t('syncAdded')} ${value.added}`)
+    if (value.removed) parts.push(`${t('syncRemoved')} ${value.removed}`)
+    if (value.updated) parts.push(`${t('syncUpdated')} ${value.updated}`)
+    return parts.length ? `${t('syncDone')} ${value.total} · ${parts.join(' · ')}` : `${t('syncDone')} ${value.total} · ${t('syncUnchanged')}`
   }
 
   if (!data || data.error || !data.configured) {
@@ -710,8 +765,14 @@ function UsageRows(props) {
       'div',
       { key: 'actions', className: 'ok-actions' },
       h('button', { className: 'ok-btn', type: 'button', onClick: reload, disabled: busy }, busy ? t('refreshing') : t('refresh')),
-      h('button', { className: 'ok-btn', type: 'button', onClick: removeKey, disabled: busy }, t('clear')),
+      h(
+        'button',
+        { className: 'ok-btn', type: 'button', onClick: syncModels, disabled: busy || syncing, title: t('syncHint') },
+        syncing ? t('syncing') : t('syncModels'),
+      ),
+      h('button', { className: 'ok-btn', type: 'button', onClick: removeKey, disabled: busy || syncing }, t('clear')),
     ),
+    note ? h('div', { key: 'note', className: note.error ? 'ok-error' : 'ok-hint' }, noteText(note)) : null,
   )
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-openkodo",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "description": "OpenKodo subscription for DeepSeek Harness: an openkodo model route plus a permanently visible usage block (model / credits / 5-hour / 7-day) above the sidebar account row.",
   "exports": {

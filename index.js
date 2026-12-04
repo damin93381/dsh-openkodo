@@ -5,14 +5,26 @@
  * place the OpenKodo API key is read. The key lives in the harness credential
  * store under `apiKeyEnv`, so the same reference the pi-ai provider route uses
  * also feeds this endpoint, and the secret never reaches the page.
+ *
+ * The same endpoints also refresh the provider's model list: `/openkodo/models`
+ * reads the live catalog and writes it into the `llm-pi-ai` entry through the
+ * settings service, so the picker follows the subscription instead of the
+ * hand-written list this bundle ships.
  */
 export const inject = ['webServer']
 
 const DEFAULT_BASE = 'https://api.openkodo.dev'
 const DEFAULT_ENV = 'OPENKODO_API_KEY'
 const CACHE_MS = 15_000
+const MODELS_CACHE_MS = 60_000
 const TIMEOUT_MS = 15_000
 const KEY_PATTERN = /^ok_(live|test)_[A-Za-z0-9._-]{8,}$/
+
+/** The provider entry whose `providers.openkodo.models` this bundle maintains. */
+const PROVIDER_NS = 'llm-pi-ai'
+const PROVIDER_ROUTE = 'openkodo'
+/** pi-ai thinking levels; the first one is DSH's "no reasoning" level. */
+const THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 
 const micro = (value) => Number(value || 0) / 1_000_000
 
@@ -111,6 +123,7 @@ export function apply(ctx, config = {}) {
   const envName = String(config.apiKeyEnv || DEFAULT_ENV)
   let cache = null
   let inflight = null
+  let catalog = null
 
   const credentialStore = () => {
     try {
@@ -218,6 +231,7 @@ export function apply(ctx, config = {}) {
     }
     await store.set(envName, trimmed)
     cache = null
+    catalog = null
     return trimmed
   }
 
@@ -225,6 +239,151 @@ export function apply(ctx, config = {}) {
     const store = credentialStore()
     if (store && typeof store.unset === 'function') await store.unset(envName)
     cache = null
+    catalog = null
+  }
+
+  /**
+   * The provider list is fetched live: the bundled patch can only ship the models
+   * that existed when the bundle was published, while the subscription changes
+   * what is actually reachable.
+   */
+  async function fetchJson(url, key) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+    try {
+      const headers = { accept: 'application/json' }
+      if (key) headers.authorization = `Bearer ${key}`
+      const res = await fetch(url, { headers, signal: controller.signal })
+      const text = await res.text()
+      let body = null
+      try {
+        body = text ? JSON.parse(text) : null
+      } catch {
+        body = null
+      }
+      if (!res.ok) {
+        const error = new Error(body?.error?.message || `OpenKodo request failed (${res.status})`)
+        error.status = res.status
+        error.code = body?.error?.code ?? null
+        throw error
+      }
+      return body
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  /** Upstream thinking levels → the `reasoningEfforts` dict pi-ai expects. */
+  function toReasoningEfforts(levels) {
+    const dict = {}
+    for (const raw of Array.isArray(levels) ? levels : []) {
+      const level = String(raw ?? '').trim().toLowerCase()
+      if (!level) continue
+      if (level === 'none') dict.off = null
+      else if (THINKING_LEVELS.includes(level)) dict[level] = level
+    }
+    return Object.keys(dict).length ? dict : false
+  }
+
+  function toModalities(entry, meta) {
+    const declared = entry?.architecture?.input_modalities ?? meta?.input_modalities ?? []
+    const input = (Array.isArray(declared) ? declared : []).filter((m) => m === 'text' || m === 'image')
+    return input.length ? input : ['text']
+  }
+
+  function toModelProfile(entry, meta) {
+    const contextWindow = Math.trunc(Number(entry?.context_length ?? meta?.context_window ?? 0))
+    const maxTokens = Math.trunc(
+      Number(entry?.max_completion_tokens ?? entry?.max_output_tokens ?? meta?.max_output ?? 0),
+    )
+    return {
+      id: String(entry.id),
+      name: String(entry.name ?? meta?.name ?? entry.id),
+      contextWindow: contextWindow > 0 ? contextWindow : 1_000_000,
+      maxTokens: maxTokens > 0 ? maxTokens : 131_072,
+      input: toModalities(entry, meta),
+      reasoningEfforts: toReasoningEfforts(entry?.reasoning_efforts ?? entry?.reasoning?.efforts ?? meta?.reasoning_efforts),
+    }
+  }
+
+  /**
+   * The authenticated catalog also lists video models, which the chat-completions
+   * route cannot serve; the public catalog is the only place that says which kind
+   * a model is, so it is fetched alongside.
+   */
+  async function requestCatalog(key) {
+    const [auth, pub] = await Promise.all([
+      fetchJson(`${base}/v1/models`, key),
+      fetchJson(`${base}/api/public/models`),
+    ])
+    const metaByCode = new Map()
+    for (const meta of Array.isArray(pub?.models) ? pub.models : []) {
+      if (meta && typeof meta.code === 'string') metaByCode.set(meta.code, meta)
+    }
+    const rows = Array.isArray(auth?.data) ? auth.data : Array.isArray(auth?.models) ? auth.models : []
+    const models = []
+    for (const entry of rows) {
+      if (!entry || typeof entry.id !== 'string' || !entry.id) continue
+      const meta = metaByCode.get(entry.id)
+      if (meta && meta.kind !== 'chat') continue
+      if (meta && (meta.is_active === false || meta.coming_soon === true)) continue
+      models.push(toModelProfile(entry, meta))
+    }
+    return models
+  }
+
+  async function discoveredModels(force) {
+    if (!force && catalog && Date.now() - catalog.at < MODELS_CACHE_MS) return catalog.models
+    const key = await resolveKey()
+    if (!key) throw Object.assign(new Error('请先填写 OpenKodo API Key'), { status: 400 })
+    const models = await requestCatalog(key)
+    if (!models.length) throw new Error('OpenKodo 未返回可用模型')
+    catalog = { at: Date.now(), models }
+    return models
+  }
+
+  /** Current declared list plus the revision the settings write has to match. */
+  function readDeclared() {
+    let settings = null
+    try {
+      settings = ctx.get('settings')
+    } catch {
+      settings = null
+    }
+    if (!settings || typeof settings.describe !== 'function') return null
+    const row = settings.describe().find((entry) => entry && entry.ns === PROVIDER_NS)
+    if (!row) return null
+    const models = row.value?.providers?.[PROVIDER_ROUTE]?.models
+    return { settings, revision: row.revision, models: Array.isArray(models) ? models : [] }
+  }
+
+  function diffModels(current, next) {
+    const before = new Map(current.map((m) => [String(m?.id), m]))
+    const after = new Set(next.map((m) => m.id))
+    return {
+      added: next.filter((m) => !before.has(m.id)).map((m) => m.id),
+      removed: current.filter((m) => !after.has(String(m?.id))).map((m) => String(m.id)),
+      updated: next
+        .filter((m) => before.has(m.id) && JSON.stringify(before.get(m.id)) !== JSON.stringify(m))
+        .map((m) => m.id),
+    }
+  }
+
+  async function applyModels(models) {
+    const declared = readDeclared()
+    if (!declared) throw Object.assign(new Error('无法写入模型列表：设置服务不可用'), { status: 501 })
+    try {
+      await declared.settings.mutate(
+        PROVIDER_NS,
+        [{ op: 'set', path: ['providers', PROVIDER_ROUTE, 'models'], value: models }],
+        declared.revision,
+      )
+    } catch (error) {
+      if (error?.code === 'SETTINGS_CONFLICT') {
+        throw Object.assign(new Error('模型列表刚刚被其他窗口修改，请重试'), { status: 409, code: error.code })
+      }
+      throw error
+    }
   }
 
   const usageRoute = {
@@ -276,12 +435,49 @@ export function apply(ctx, config = {}) {
     },
   }
 
+  const modelsRoute = {
+    kind: 'exact',
+    path: '/openkodo/models',
+    handler: async (req, res) => {
+      const send = (status, body) => {
+        res.statusCode = status
+        res.setHeader('content-type', 'application/json; charset=utf-8')
+        res.setHeader('cache-control', 'no-store')
+        res.end(JSON.stringify(body))
+      }
+      try {
+        if (req.method !== 'GET' && req.method !== 'POST') {
+          send(405, { error: 'method not allowed' })
+          return
+        }
+        const models = await discoveredModels(req.method === 'POST')
+        const declared = readDeclared()
+        const current = declared ? declared.models : []
+        const diff = diffModels(current, models)
+        if (req.method === 'POST') await applyModels(models)
+        send(200, {
+          ok: true,
+          applied: req.method === 'POST',
+          total: models.length,
+          added: diff.added,
+          removed: diff.removed,
+          updated: diff.updated,
+          models,
+        })
+      } catch (error) {
+        send(error?.status ?? 502, { error: String(error?.message || error), code: error?.code ?? null })
+      }
+    },
+  }
+
   ctx.effect(() => {
     const offUsage = ctx.webServer.register(usageRoute)
     const offKey = ctx.webServer.register(keyRoute)
+    const offModels = ctx.webServer.register(modelsRoute)
     return () => {
       offUsage()
       offKey()
+      offModels()
     }
   }, 'openkodo: usage endpoints')
 }
