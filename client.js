@@ -657,13 +657,15 @@ function UsageRows(props) {
     setNote(null)
     try {
       const res = await fetch('/openkodo/models', { method: 'POST' })
-      if (res.status === 404) {
-        setNote({ error: t('syncNeedsRestart') })
-        return
+      const body = await res.json().catch(() => null)
+      // An older host has no such route, and its fallback answers 404/405 with no JSON.
+      if (res.status === 404 || res.status === 405 || (!body && res.status >= 400)) {
+        setNote({ info: t('syncNeedsRestart') })
+      } else if (!res.ok || body.error) {
+        setNote({ error: body.error || `HTTP ${res.status}` })
+      } else {
+        setNote({ total: body.total, added: body.added.length, removed: body.removed.length, updated: body.updated.length })
       }
-      const body = await res.json()
-      if (!res.ok || body.error) setNote({ error: body.error || `HTTP ${res.status}` })
-      else setNote({ total: body.total, added: body.added.length, removed: body.removed.length, updated: body.updated.length })
     } catch {
       setNote({ error: t('syncFailed') })
     } finally {
@@ -673,7 +675,8 @@ function UsageRows(props) {
 
   const noteText = (value) => {
     if (!value) return ''
-    if (value.error) return `${t('syncFailed')} · ${value.error}`
+    if (value.info) return value.info
+    if (value.error) return String(value.error).includes(t('syncFailed')) ? value.error : `${t('syncFailed')} · ${value.error}`
     const parts = []
     if (value.added) parts.push(`${t('syncAdded')} ${value.added}`)
     if (value.removed) parts.push(`${t('syncRemoved')} ${value.removed}`)
